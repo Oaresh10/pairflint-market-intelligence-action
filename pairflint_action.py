@@ -116,7 +116,20 @@ class Apify:
                 if method == "GET" and (e.code == 429 or 500 <= e.code <= 599) and attempt + 1 < attempts:
                     time.sleep(min(2 ** attempt, 5))
                     continue
-                raise ActionError(f"Apify API returned HTTP {e.code}. Check your token, credits and Actor input.") from None
+                # Include only a validated machine-readable error type, not raw API text,
+                # headers, request payloads or secrets.
+                error_type = ""
+                try:
+                    obj = json.loads(e.read(8192))
+                    candidate = obj.get("error", {}).get("type", "")
+                    if isinstance(candidate, str) and re.fullmatch(r"[a-z0-9-]{1,80}", candidate):
+                        error_type = f" ({candidate})"
+                except (OSError, ValueError, TypeError, AttributeError):
+                    pass
+                operation = ("starting run" if method == "POST" and endpoint.endswith("/runs")
+                             else "reading dataset" if endpoint.startswith("/datasets/")
+                             else "checking or managing run")
+                raise ActionError(f"Apify API returned HTTP {e.code}{error_type} while {operation}. Check token permissions, credits and Actor input.") from None
             except (URLError, TimeoutError, OSError):
                 if method == "GET" and attempt + 1 < attempts:
                     time.sleep(2 ** attempt)
@@ -178,16 +191,20 @@ def export_dataset(client, dataset_id, target):
     tmp = None
     count = 0
     summary = None
+    highest_total = 0
+    lower_total_seen = False
     try:
         with tempfile.NamedTemporaryFile(mode="wb", dir=target.parent, prefix=".pairflint-", suffix=".tmp", delete=False) as f:
             tmp = Path(f.name)
             f.write(b"[\n")
             while True:
                 rows, total = client.dataset_page(dataset_id, count)
-                if total is not None and total > MAX_EXPORT_ROWS:
-                    raise ActionError("Dataset exceeds the 50,000-row export limit; use a narrower run.")
+                if total is not None:
+                    highest_total = max(highest_total, total)
+                    if total > MAX_EXPORT_ROWS:
+                        raise ActionError("Dataset exceeds the 50,000-row export limit; use a narrower run.")
                 if not rows:
-                    if total is not None and count < total:
+                    if count < highest_total:
                         raise ActionError("Dataset returned an incomplete page.")
                     break
                 for row in rows:
@@ -200,18 +217,19 @@ def export_dataset(client, dataset_id, target):
                     count += 1
                     if row.get("type") == "summary":
                         summary = row
-                if total is not None:
-                    if count > total:
-                        raise ActionError("Dataset pagination returned inconsistent totals.")
-                    if count == total:
-                        break
-                # Without a total, request the next offset until an empty page.
+                # Some API responses report a total smaller than the actual returned
+                # records. Always advance by the actual row count and confirm the
+                # end with an empty page, instead of discarding valid records.
+                if total is not None and count > total:
+                    lower_total_seen = True
             f.write(b"\n]\n")
         os.replace(tmp, target)
         tmp = None
     finally:
         if tmp is not None:
             tmp.unlink(missing_ok=True)
+    if lower_total_seen:
+        print("Notice: reported dataset total was smaller than the returned rows; exported all rows through the final empty page.")
     complete = bool(summary and summary.get("completeWithinConfiguredScope") is True
                     and summary.get("errors") == 0 and summary.get("chargeLimitReached") is False)
     return count, complete
@@ -222,7 +240,7 @@ def execute(env, client_factory=Apify):
     client = client_factory(token)
     run = client.start(payload, cap, seconds)
     run_id = checked_id(run.get("id"))
-    print("PAIRFLINT Actor run: " + run_id)
+    print("PAIRFLINT Actor run: " + run_id, flush=True)
     run = wait_for_run(client, run, seconds)
     dataset_id = checked_id(run.get("defaultDatasetId"))
     count, complete = export_dataset(client, dataset_id, target)
