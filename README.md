@@ -8,6 +8,8 @@
 
 Turn GitHub workflows into repeatable market and website intelligence. This GitHub Action connects to the published PAIRFLINT Actor through the official Apify API, waits for the run, and exports its structured dataset as a JSON artifact. Automate competitor research, price monitoring, public developer-issue discovery or web content collection without maintaining your own crawler.
 
+[![PAIRFLINT: collect data, discover gaps](https://raw.githubusercontent.com/Oaresh10/pairflint-market-intelligence-action/main/pairflint-overview.png)](https://apify.com/oaresh/pairflint-website-market-intelligence-scraper)
+
 ## What you can automate
 
 | Mode | Use it for |
@@ -17,12 +19,14 @@ Turn GitHub workflows into repeatable market and website intelligence. This GitH
 | Market research | Investigate public issue signals, open/closed reports and evidence URLs. |
 | Change monitor | Compare published content, prices and availability across successive runs. |
 
+![Four PAIRFLINT modes: website scraper, hybrid intelligence, market research and change monitoring](https://raw.githubusercontent.com/Oaresh10/pairflint-market-intelligence-action/main/pairflint-four-modes.png)
+
 Market-gap signals are research leads, not proof of demand or verified solutions. JavaScript-only pages, access restrictions, missing markup and API limits can restrict coverage.
 
 ## Quick start
 
 1. Open [the Actor](https://apify.com/oaresh/pairflint-website-market-intelligence-scraper) and test a small input in Apify.
-2. Obtain an Apify API token in [Apify Console](https://console.apify.com/account/integrations). Use the least privileges that support the run.
+2. Obtain an Apify API token in [Apify Console](https://console.apify.com/settings/integrations). Use a limited token with resource-specific Run and Read permissions for Actor ID `1Lou7e1UbWURixfHJ`, Restricted access, and access to default run storages enabled. Do not allow full-permission Actors. Rotate the secret before the token expires. For monitoring with a named snapshot, review any additional storage permission requirements.
 3. In **your** GitHub repository, create an Actions secret named `APIFY_TOKEN` (Settings → Secrets and variables → Actions). Never put it in code, a workflow file or a public issue.
 4. Copy [example-workflow.yml](example-workflow.yml) into `.github/workflows/pairflint-research.yml` in your repo. Run it manually from the Actions tab. It uploads the JSON file as a workflow artifact.
 
@@ -78,6 +82,16 @@ Use this as the `actor-input` JSON:
 }
 ```
 
+## Results in practice
+
+![Actual market research sample: 20 public issues, six open and 14 closed but unverified](https://raw.githubusercontent.com/Oaresh10/pairflint-market-intelligence-action/main/pairflint-market-gap-example.png)
+
+The example is a research lead from the Actor, not a validated measure of demand. Candidate solution evidence requires human review.
+
+![Two measured Apify engine times and a controlled simulated-host concurrency benchmark](https://raw.githubusercontent.com/Oaresh10/pairflint-market-intelligence-action/main/pairflint-performance-example.png)
+
+Timing figures reflect the specific tests on December 29, 2026, excluding container cold start and dataset upload. The controlled benchmark compares worker counts on the same simulated workload, not PAIRFLINT against competitors. Real-world performance varies.
+
 ## Example: scheduled competitor monitoring
 
 Use your authorized public product URL, a stable and unique snapshot key, and the same scope on each run.
@@ -118,6 +132,6 @@ Outputs: `run-id`, `dataset-id`, `results-path`, `result-count`, `complete`. A s
 
 ## Verify the integration
 
-Run the offline tests with `python3 -m unittest -v test_pairflint_action`. These use mocked API responses and do not bill your Apify account. Test the workflow with your own Apify token and spending limit before enabling recurring runs.
+Run the offline tests with `python3 -m unittest -v test_pairflint_action`. These use mocked API responses and do not bill your Apify account. A live GitHub Actions smoke test successfully ran PAIRFLINT on a single public example page and exported its dataset. Test the workflow with your own Apify token and spending limit before enabling recurring runs.
 
 [Start collecting and discovering with PAIRFLINT →](https://apify.com/oaresh/pairflint-website-market-intelligence-scraper)
