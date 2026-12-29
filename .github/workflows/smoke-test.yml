@@ -1,0 +1,33 @@
+name: PAIRFLINT Integration Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Test PAIRFLINT
+        id: pairflint
+        uses: ./
+        with:
+          apify-token: ${{ secrets.APIFY_TOKEN }}
+          max-charge-usd: '0.25'
+          actor-input: |
+            {
+              "mode": "crawl",
+              "startUrls": [{"url": "https://example.com/"}],
+              "maxPages": 1,
+              "maxDepth": 0,
+              "maxRequests": 10
+            }
+
+      - name: Verify results
+        if: steps.pairflint.outputs.complete != 'true' || steps.pairflint.outputs.result-count == '0'
+        run: exit 1
