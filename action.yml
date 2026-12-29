@@ -1,0 +1,54 @@
+name: PAIRFLINT Market Intelligence
+description: Run PAIRFLINT web scraping, price monitoring and market research from GitHub Actions.
+author: PAIRFLINT AI Tools
+branding:
+  icon: search
+  color: blue
+inputs:
+  apify-token:
+    description: Apify API token from a GitHub Actions secret.
+    required: true
+  actor-input:
+    description: PAIRFLINT Actor input as a JSON object.
+    required: true
+  max-charge-usd:
+    description: Maximum total Actor run charge in USD, passed to Apify.
+    required: false
+    default: '0.50'
+  timeout-seconds:
+    description: Remote Actor run timeout in seconds (30–900).
+    required: false
+    default: '180'
+  output-path:
+    description: Relative workspace path for exported JSON results.
+    required: false
+    default: pairflint-results.json
+outputs:
+  run-id:
+    description: Apify run ID.
+    value: ${{ steps.run-pairflint.outputs.run-id }}
+  dataset-id:
+    description: Apify default dataset ID.
+    value: ${{ steps.run-pairflint.outputs.dataset-id }}
+  results-path:
+    description: Relative workspace path to the JSON export.
+    value: ${{ steps.run-pairflint.outputs.results-path }}
+  result-count:
+    description: Number of exported records.
+    value: ${{ steps.run-pairflint.outputs.result-count }}
+  complete:
+    description: True when the Actor summary reports completion without errors or budget exhaustion.
+    value: ${{ steps.run-pairflint.outputs.complete }}
+runs:
+  using: composite
+  steps:
+    - name: Run PAIRFLINT and export dataset
+      id: run-pairflint
+      shell: bash
+      env:
+        PAIRFLINT_TOKEN: ${{ inputs.apify-token }}
+        PAIRFLINT_INPUT: ${{ inputs.actor-input }}
+        PAIRFLINT_MAX_CHARGE: ${{ inputs.max-charge-usd }}
+        PAIRFLINT_TIMEOUT: ${{ inputs.timeout-seconds }}
+        PAIRFLINT_OUTPUT_PATH: ${{ inputs.output-path }}
+      run: python3 "$GITHUB_ACTION_PATH/pairflint_action.py"

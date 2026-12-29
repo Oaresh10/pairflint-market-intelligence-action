@@ -1,0 +1,41 @@
+# Copy into YOUR repository: .github/workflows/pairflint-research.yml
+# This example runs manually. Uncomment the schedule only after reviewing costs.
+name: PAIRFLINT website research
+on:
+  workflow_dispatch:
+  # schedule:
+  #   - cron: '0 9 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: pairflint-site-monitor
+  cancel-in-progress: false
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Collect intelligence
+        id: pairflint
+        uses: Oaresh10/pairflint-market-intelligence-action@v1
+        with:
+          apify-token: ${{ secrets.APIFY_TOKEN }}
+          max-charge-usd: '0.25'
+          actor-input: |
+            {
+              "mode": "crawl",
+              "startUrls": [{"url": "https://example.com/"}],
+              "maxPages": 1,
+              "maxDepth": 0,
+              "maxRequests": 10
+            }
+      - name: Upload JSON results
+        uses: actions/upload-artifact@v4
+        with:
+          name: pairflint-results
+          path: ${{ steps.pairflint.outputs.results-path }}
+          retention-days: 7
+          if-no-files-found: error
+      - name: Check for partial results
+        if: steps.pairflint.outputs.complete != 'true'
+        run: echo "PAIRFLINT returned partial results. Check the Apify run and dataset summary."; exit 1
